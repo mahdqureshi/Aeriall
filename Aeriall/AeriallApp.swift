@@ -12,6 +12,9 @@ struct AeriallApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .frame(width: 520, height: 320)
         }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
     }
 }

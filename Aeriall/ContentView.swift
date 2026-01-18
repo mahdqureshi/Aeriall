@@ -5,20 +5,149 @@
 //  Created by Mahad Qureshi on 1/18/26.
 //
 
+import AppKit
 import SwiftUI
 
 struct ContentView: View {
+    @StateObject private var manager = WallpaperManager()
+    @State private var toastMessage = ""
+    @State private var showToast = false
+    @State private var toastWorkItem: DispatchWorkItem?
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Aeriall")
+                    .font(.title2)
+                    .bold()
+                Spacer()
+                Button("Open Settings") {
+                    manager.openWallpaperSettings()
+                }
+            }
+
+            Text("Pick a live Aerial in System Settings, then click Light or Dark to capture and apply.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                WallpaperCard(
+                    systemImage: "sun.max.fill",
+                    name: manager.lightName,
+                    actionLabel: "Use current displayed wallpaper",
+                    accessibilityLabel: "Use current displayed wallpaper for light"
+                ) {
+                    manager.captureLight()
+                }
+                WallpaperCard(
+                    systemImage: "moon.stars.fill",
+                    name: manager.darkName,
+                    actionLabel: "Use current displayed wallpaper",
+                    accessibilityLabel: "Use current displayed wallpaper for dark"
+                ) {
+                    manager.captureDark()
+                }
+            }
+            
+            Spacer()
         }
-        .padding()
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
+        .onAppear {
+            manager.refreshStatus()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                manager.refreshStatus()
+            }
+        }
+        .onChange(of: manager.statusToken) { _, _ in
+            guard let message = manager.statusMessage else {
+                return
+            }
+            toastMessage = message
+            withAnimation(.easeInOut(duration: 0.2)) {
+                showToast = true
+            }
+            toastWorkItem?.cancel()
+            let workItem = DispatchWorkItem {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showToast = false
+                }
+            }
+            toastWorkItem = workItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: workItem)
+        }
+        .overlay(alignment: .bottom) {
+            if showToast {
+                ToastView(message: toastMessage)
+                    .padding(.bottom, 12)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
     }
 }
 
 #Preview {
     ContentView()
+}
+
+private struct WallpaperCard: View {
+    let systemImage: String
+    let name: String
+    let actionLabel: String
+    let accessibilityLabel: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 32, weight: .regular))
+                    .foregroundStyle(.primary)
+                Text(name)
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                Text(actionLabel)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 160)
+            .padding()
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(Color.secondary.opacity(0.2), lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel(accessibilityLabel)
+    }
+}
+
+private struct ToastView: View {
+    let message: String
+
+    var body: some View {
+        Text(message)
+            .font(.callout)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(.ultraThinMaterial)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(Color.secondary.opacity(0.2), lineWidth: 1)
+            )
+            .shadow(radius: 4)
+    }
 }
